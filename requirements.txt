@@ -1,3 +1,4 @@
 pypdf
 transformers
 ollama
+psycopg2-binary

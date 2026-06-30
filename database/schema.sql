@@ -1,0 +1,87 @@
+-- =============================================================================
+-- schema.sql  —  CDS document ingestion + pgvector retrieval
+-- Target: PostgreSQL 15+ on Cloud SQL (or any Postgres with pgvector)
+--
+-- Run inside your application database, e.g.:
+--   psql -h 127.0.0.1 -U postgres -d cds < schema.sql      (via Cloud SQL Auth Proxy)
+--
+-- IMPORTANT: set the embedding dimension to match your model BEFORE running.
+--   qwen3-embedding:0.6b (ollama) .......................... 1024
+--   text-embedding-004 / many sentence-transformers ........ 768
+--   OpenAI text-embedding-3-small .......................... 1536
+--   OpenAI text-embedding-3-large .......................... 3072
+-- The vector(N) dimension is fixed at column-creation time; changing it later
+-- means an ALTER/rebuild. Pick deliberately.
+-- =============================================================================
+
+CREATE EXTENSION IF NOT EXISTS vector;
+
+-- =============================================================================
+-- 1. document  —  small, hot, metadata-only. One row per CDS record.
+--    Queried/filtered constantly (by set, date, scan-flag). Keep it lean:
+--    NO full text lives here.
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS document (
+    record_id        BIGINT       PRIMARY KEY,          -- CDS record id (e.g. 128661)
+    title            TEXT,
+    source_set       TEXT,                              -- OAI setSpec, e.g. 'cerncds:atlas-pub'
+    pdf_url          TEXT,                              -- the 856 $u /files/ URL we harvested
+    pub_date         DATE,                              -- for born-digital vs scan-era filtering
+    is_scan          BOOLEAN      NOT NULL DEFAULT FALSE,-- flagged at harvest (SCAN set / old date)
+
+    -- ingestion bookkeeping
+    download_status  TEXT         NOT NULL DEFAULT 'pending', -- pending|downloaded|failed
+    extract_status   TEXT         NOT NULL DEFAULT 'pending', -- pending|extracted|skipped_no_text|failed
+    harvested_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- Filter helpers for hybrid queries (vector search AND set/date predicates)
+CREATE INDEX IF NOT EXISTS idx_document_source_set ON document (source_set);
+CREATE INDEX IF NOT EXISTS idx_document_pub_date   ON document (pub_date);
+CREATE INDEX IF NOT EXISTS idx_document_is_scan    ON document (is_scan);
+CREATE INDEX IF NOT EXISTS idx_document_statuses   ON document (download_status, extract_status);
+
+-- =============================================================================
+-- 2. document_fulltext  —  the re-chunking checkpoint.
+--    Separate table so the big TEXT blobs stay out of the hot document table.
+--    1:1 with document. Only read in batch jobs, never in serving queries.
+--
+--    *** If your projected total text runs to tens of GB, DROP this table and
+--    instead store a `fulltext_path` column on `document` pointing at the .txt
+--    files on object storage / filesystem. For modest corpora (a few GB), keep
+--    it here — transactional and simple. ***
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS document_fulltext (
+    record_id          BIGINT      PRIMARY KEY REFERENCES document(record_id) ON DELETE CASCADE,
+    raw_text           TEXT        NOT NULL,           -- post-pdftotext, pre-chunk
+    extractor          TEXT        NOT NULL,           -- e.g. 'pdftotext-24.02', 'tesseract-5.x'
+    extractor_version  TEXT,                           -- version stamp for selective re-processing
+    extracted_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- =============================================================================
+-- 3. chunk  —  one row PER CHUNK (not per document). This is what you embed
+--    and search. Carries denormalized filter columns so you can do hybrid
+--    queries without joining back to document on the hot path.
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS chunk (
+    id           BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    record_id    BIGINT       NOT NULL REFERENCES document(record_id) ON DELETE CASCADE,
+    chunk_index  INTEGER      NOT NULL,                -- position within the document (0,1,2,...)
+    text         TEXT         NOT NULL,                -- the chunk that was embedded
+    token_count  INTEGER,                              -- handy for budgeting / debugging
+
+    -- denormalized from document for cheap hybrid filtering at query time
+    source_set   TEXT,
+    pub_date     DATE,
+
+    embedding    vector(1024) NOT NULL,                -- qwen3-embedding:0.6b
+    created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+
+    UNIQUE (record_id, chunk_index)                    -- idempotent re-runs / upserts
+);
+
+CREATE INDEX IF NOT EXISTS idx_chunk_record_id  ON chunk (record_id);
+CREATE INDEX IF NOT EXISTS idx_chunk_source_set ON chunk (source_set);
+CREATE INDEX IF NOT EXISTS idx_chunk_pub_date   ON chunk (pub_date);

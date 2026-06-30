@@ -1,3 +1,4 @@
+import argparse
 import glob
 import os
 import sys
@@ -6,7 +7,9 @@ import pypdf
 from splitter import filter_sections
 from splitter.splitter import split_sections
 from embedding_generator.chunk_text import chunk_text
-from embedding_generator.generate_embedding import generate_embedding_with_context
+from embedding_generator.generate_embedding import generate_embeddings_batch
+from database.connect import get_connection
+from database.query import run_query
 
 DEFAULT_PDF_DIR = os.path.join(os.path.dirname(__file__), "scripts", "pdfs")
 
@@ -27,28 +30,51 @@ def generate_embdeddings_for_sections(filepath, doc_title, sections):
     print(f'Found {len(chunks_flat)} chunks for {filepath}. Generating embeddings ...')
 
     start = time.time()
-    embeddings = [
-        generate_embedding_with_context(doc_title, section_title, chunk)
-        for section_title, chunk in chunks_flat
-    ]
+    embeddings = generate_embeddings_batch(doc_title, chunks_flat)
     elapsed = time.time() - start
 
     print(f'Generated {len(embeddings)} embeddings for {filepath} ({elapsed:.2f}s)')
 
-    return embeddings
+    return chunks_flat, embeddings
+
+def store_document_fulltext(conn, record_id, raw_text):
+    run_query(conn, 'upsert_document_fulltext', (record_id, raw_text, 'pypdf'))
+    conn.commit()
+
+
+def store_chunks(conn, record_id, chunks_flat, embeddings, source_set=None, pub_date=None):
+    for chunk_index, ((_, chunk), embedding) in enumerate(zip(chunks_flat, embeddings)):
+        embedding_str = '[' + ','.join(str(v) for v in embedding) + ']'
+        run_query(conn, 'upsert_chunk', (record_id, chunk_index, chunk, source_set, pub_date, embedding_str))
+    conn.commit()
+
 
 def main(filepath):
+    record_id = int(os.path.splitext(os.path.basename(filepath))[0])
+
     doc_title, full_text = pdf_to_text(filepath)
     sections = split_sections(full_text)
     filtered_sections = [(t, b) for t, b in sections if filter_sections(t, b)]
-    
-    embeddings = generate_embdeddings_for_sections(filepath, doc_title, filtered_sections)
 
-    return embeddings
+    chunks_flat, embeddings = generate_embdeddings_for_sections(filepath, doc_title, filtered_sections)
+
+    conn = get_connection()
+    try:
+        rows = run_query(conn, 'get_document_meta', (record_id,))
+        source_set, pub_date = rows[0] if rows else (None, None)
+
+        store_document_fulltext(conn, record_id, full_text)
+        store_chunks(conn, record_id, chunks_flat, embeddings, source_set=source_set, pub_date=pub_date)
+    finally:
+        conn.close()
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        path = sys.argv[1]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("filepath", nargs="?")
+    args = parser.parse_args()
+
+    if args.filepath:
+        path = args.filepath
     else:
         pdfs = sorted(glob.glob(os.path.join(DEFAULT_PDF_DIR, "*.pdf")))
         if not pdfs:

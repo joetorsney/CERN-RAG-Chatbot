@@ -11,7 +11,7 @@ OAI_URL = "https://cds.cern.ch/oai2d"
 OAI_SET = "cerncds:cms-pas"
 OAI_NS = "http://www.openarchives.org/OAI/2.0/"
 MARC_NS = "http://www.loc.gov/MARC21/slim"
-DEFAULT_OUTPUT_DIR = "pdfs"
+DEFAULT_OUTPUT_DIR = "data/pdfs"
 
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "curl/7.88.1"})
@@ -82,6 +82,7 @@ def main():
     page_duration = time.monotonic() - t0
 
     while True:
+        print(f"Extracting records for page {page}")
         records = extract_records(response)
         for record_id, report_num, pdf_url in records:
             if args.limit and downloaded + skipped >= args.limit:
