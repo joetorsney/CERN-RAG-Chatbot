@@ -13,14 +13,17 @@ OAI_NS = "http://www.openarchives.org/OAI/2.0/"
 MARC_NS = "http://www.loc.gov/MARC21/slim"
 DEFAULT_OUTPUT_DIR = "data/pdfs"
 
+
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "curl/7.88.1"})
     with urllib.request.urlopen(req) as r:
         return r.read()
 
+
 def subfield(datafield, code):
     el = datafield.find(f"{{{MARC_NS}}}subfield[@code='{code}']")
     return el.text if el is not None else None
+
 
 def extract_records(xml_bytes):
     root = ET.fromstring(xml_bytes)
@@ -51,6 +54,7 @@ def extract_records(xml_bytes):
 
     return records
 
+
 def get_resumption_info(xml_bytes):
     root = ET.fromstring(xml_bytes)
     elem = root.find(f".//{{{OAI_NS}}}resumptionToken")
@@ -58,10 +62,15 @@ def get_resumption_info(xml_bytes):
         return None, None, None
     return elem.text, int(elem.get("cursor", 0)), int(elem.get("completeListSize", 0))
 
+
 def main():
     parser = argparse.ArgumentParser(description="Download CMS PAS PDFs via OAI marcxml")
-    parser.add_argument("--limit", type=int, default=None, metavar="N", help="Stop after downloading N PDFs")
-    parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR, help="Output directory (default: pdfs/)")
+    parser.add_argument(
+        "--limit", type=int, default=None, metavar="N", help="Stop after downloading N PDFs"
+    )
+    parser.add_argument(
+        "--output-dir", default=DEFAULT_OUTPUT_DIR, help="Output directory (default: pdfs/)"
+    )
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
@@ -72,11 +81,13 @@ def main():
     page = 1
     page_duration = 0
 
-    first_url = (f"{OAI_URL}?verb=ListRecords"
-                 f"&set={urllib.parse.quote(OAI_SET)}"
-                 f"&metadataPrefix=marcxml")
+    first_url = (
+        f"{OAI_URL}?verb=ListRecords"
+        f"&set={urllib.parse.quote(OAI_SET)}"
+        f"&metadataPrefix=marcxml"
+    )
 
-    print(f"Fetching page 1...")
+    print("Fetching page 1...")
     t0 = time.monotonic()
     response = fetch(first_url)
     page_duration = time.monotonic() - t0
@@ -123,7 +134,10 @@ def main():
             pages_remaining = pages_total - (page - 1)
             eta_s = pages_remaining * (page_duration + 1)
             eta_str = f"{int(eta_s // 60)}m{int(eta_s % 60)}s"
-            print(f"\nFetching page {page}/{pages_total}... (records {cursor}/{total}, ETA {eta_str})")
+            print(
+                f"\nFetching page {page}/{pages_total}... "
+                f"(records {cursor}/{total}, ETA {eta_str})"
+            )
         else:
             print(f"\nFetching page {page}...")
 
@@ -134,6 +148,7 @@ def main():
         time.sleep(1)
 
     print(f"\nDone. Downloaded: {downloaded}, skipped: {skipped}, no PDF: {no_pdf}")
+
 
 if __name__ == "__main__":
     main()

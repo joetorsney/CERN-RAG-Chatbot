@@ -15,10 +15,12 @@ SET = "cerncds:cms-pas"
 OUTPUT = "cms-pas-all.xml"
 OAI_NS = "http://www.openarchives.org/OAI/2.0/"
 
+
 def fetch(url):
     req = urllib.request.Request(url, headers={"User-Agent": "curl/7.88.1"})
     with urllib.request.urlopen(req) as r:
         return r.read().decode("utf-8")
+
 
 def get_resumption_info(xml_text):
     root = ET.fromstring(xml_text)
@@ -29,6 +31,7 @@ def get_resumption_info(xml_text):
     cursor = int(elem.get("cursor", 0))
     total = int(elem.get("completeListSize", 0))
     return token, cursor, total
+
 
 first_url = f"{URL}?verb=ListRecords&set={urllib.parse.quote(SET)}&metadataPrefix=oai_dc"
 print("Fetching page 1...")
@@ -55,8 +58,9 @@ while True:
         pages_remaining = pages_total - pages_done
         eta_s = pages_remaining * (page_duration + 1)
         eta_str = f"{int(eta_s // 60)}m{int(eta_s % 60)}s"
-        print(f"Fetching page {page}/{pages_total}... "
-              f"(records {cursor}/{total}, ETA {eta_str})")
+        print(
+            f"Fetching page {page}/{pages_total}... " f"(records {cursor}/{total}, ETA {eta_str})"
+        )
     else:
         print(f"Fetching page {page}...")
 

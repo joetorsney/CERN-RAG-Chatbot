@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-import os
 import sys
 import threading
 import time
@@ -10,19 +9,20 @@ from pathlib import Path
 
 RAG_BOT_ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(RAG_BOT_ROOT))
-from database.connect import get_connection
-from database.query import run_query
+from database.connect import get_connection  # noqa: E402
+from database.query import run_query  # noqa: E402
+
 PDF_DIR = Path("/media/joseph/PortableSSD/data/cern/rag-docs")
 UPLOAD_SCRIPT = RAG_BOT_ROOT / "upload.py"
 
 
 def count_pending(conn):
-    rows = run_query(conn, 'count_pending_documents')
+    rows = run_query(conn, "count_pending_documents")
     return rows[0][0]
 
 
 def pick_and_lock(conn):
-    rows = run_query(conn, 'pick_pending_document')
+    rows = run_query(conn, "pick_pending_document")
     conn.commit()
     return rows[0] if rows else None
 
@@ -39,17 +39,18 @@ def download_pdf(record_id, pdf_url):
 
 
 def set_download_status(conn, record_id, status):
-    run_query(conn, 'set_download_status', (status, record_id))
+    run_query(conn, "set_download_status", (status, record_id))
     conn.commit()
 
 
 def set_extract_status(conn, record_id, status):
-    run_query(conn, 'set_extract_status', (status, record_id))
+    run_query(conn, "set_extract_status", (status, record_id))
     conn.commit()
 
 
 def run_upload_pipeline(pdf_path):
     import subprocess
+
     result = subprocess.run(
         [sys.executable, str(UPLOAD_SCRIPT), str(pdf_path)],
         cwd=str(RAG_BOT_ROOT),
@@ -100,7 +101,10 @@ def process_worker(worker_id, args, total, progress):
                 eta_str = f"  ETA {fmt_duration(remaining * avg / effective_workers)}"
 
             worker_tag = f"[W{worker_id}] " if args.workers > 1 else ""
-            print(f"\n[{idx}/{total}]{eta_str}  {worker_tag}record {record_id}: {title or '(no title)'}")
+            print(
+                f"\n[{idx}/{total}]{eta_str}  {worker_tag}"
+                f"record {record_id}: {title or '(no title)'}"
+            )
 
             try:
                 pdf_path = download_pdf(record_id, pdf_url)
@@ -138,7 +142,9 @@ def process_worker(worker_id, args, total, progress):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=None, help="Max documents to process")
-    parser.add_argument("--workers", type=int, default=1, help="Parallel document workers (default: 1)")
+    parser.add_argument(
+        "--workers", type=int, default=1, help="Parallel document workers (default: 1)"
+    )
     args = parser.parse_args()
 
     conn = get_connection()
@@ -164,7 +170,9 @@ def main():
     }
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = [pool.submit(process_worker, i, args, total, progress) for i in range(args.workers)]
+        futures = [
+            pool.submit(process_worker, i, args, total, progress) for i in range(args.workers)
+        ]
         for f in futures:
             f.result()
 

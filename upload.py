@@ -13,39 +13,46 @@ from database.query import run_query
 
 DEFAULT_PDF_DIR = os.path.join(os.path.dirname(__file__), "scripts", "pdfs")
 
+
 def pdf_to_text(filepath):
     with open(filepath, "rb") as f:
         reader = pypdf.PdfReader(f)
-        title = (reader.metadata or {}).get("/Title") or os.path.splitext(os.path.basename(filepath))[0]
+        title = (reader.metadata or {}).get("/Title") or os.path.splitext(
+            os.path.basename(filepath)
+        )[0]
         text = "\n".join(page.extract_text() or "" for page in reader.pages)
     return title, text
 
+
 def generate_embdeddings_for_sections(filepath, doc_title, sections):
     chunks_flat = [
-        (section_title, chunk)
-        for section_title, text in sections
-        for chunk in chunk_text(text)
+        (section_title, chunk) for section_title, text in sections for chunk in chunk_text(text)
     ]
 
-    print(f'Found {len(chunks_flat)} chunks for {filepath}. Generating embeddings ...')
+    print(f"Found {len(chunks_flat)} chunks for {filepath}. Generating embeddings ...")
 
     start = time.time()
     embeddings = generate_embeddings_batch(doc_title, chunks_flat)
     elapsed = time.time() - start
 
-    print(f'Generated {len(embeddings)} embeddings for {filepath} ({elapsed:.2f}s)')
+    print(f"Generated {len(embeddings)} embeddings for {filepath} ({elapsed:.2f}s)")
 
     return chunks_flat, embeddings
 
+
 def store_document_fulltext(conn, record_id, raw_text):
-    run_query(conn, 'upsert_document_fulltext', (record_id, raw_text, 'pypdf'))
+    run_query(conn, "upsert_document_fulltext", (record_id, raw_text, "pypdf"))
     conn.commit()
 
 
 def store_chunks(conn, record_id, chunks_flat, embeddings, source_set=None, pub_date=None):
     for chunk_index, ((_, chunk), embedding) in enumerate(zip(chunks_flat, embeddings)):
-        embedding_str = '[' + ','.join(str(v) for v in embedding) + ']'
-        run_query(conn, 'upsert_chunk', (record_id, chunk_index, chunk, source_set, pub_date, embedding_str))
+        embedding_str = "[" + ",".join(str(v) for v in embedding) + "]"
+        run_query(
+            conn,
+            "upsert_chunk",
+            (record_id, chunk_index, chunk, source_set, pub_date, embedding_str),
+        )
     conn.commit()
 
 
@@ -56,17 +63,22 @@ def main(filepath):
     sections = split_sections(full_text)
     filtered_sections = [(t, b) for t, b in sections if filter_sections(t, b)]
 
-    chunks_flat, embeddings = generate_embdeddings_for_sections(filepath, doc_title, filtered_sections)
+    chunks_flat, embeddings = generate_embdeddings_for_sections(
+        filepath, doc_title, filtered_sections
+    )
 
     conn = get_connection()
     try:
-        rows = run_query(conn, 'get_document_meta', (record_id,))
+        rows = run_query(conn, "get_document_meta", (record_id,))
         source_set, pub_date = rows[0] if rows else (None, None)
 
         store_document_fulltext(conn, record_id, full_text)
-        store_chunks(conn, record_id, chunks_flat, embeddings, source_set=source_set, pub_date=pub_date)
+        store_chunks(
+            conn, record_id, chunks_flat, embeddings, source_set=source_set, pub_date=pub_date
+        )
     finally:
         conn.close()
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
