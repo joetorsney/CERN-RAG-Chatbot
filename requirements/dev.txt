@@ -1,0 +1,6 @@
+# Tooling for local development: linting, formatting, type checking and tests.
+black
+flake8
+mypy
+pre-commit
+pytest

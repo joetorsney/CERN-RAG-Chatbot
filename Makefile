@@ -1,5 +1,6 @@
 PYTHON := venv/bin/python
 APP_IMAGE_NAME := "rag-bot"
+PY_SOURCES := app database ingestion upload.py
 
 -include .env
 export
@@ -21,3 +22,20 @@ stop:
 
 start-watch:
 	nodemon
+
+format:
+	$(PYTHON) -m black $(PY_SOURCES)
+
+lint:
+	$(PYTHON) -m flake8 $(PY_SOURCES)
+
+type-check:
+	$(PYTHON) -m mypy $(PY_SOURCES)
+
+test:
+	$(PYTHON) -m pytest
+
+check: lint type-check test
+
+.PHONY: harvest ingest build start stop start-watch \
+	format lint type-check test check

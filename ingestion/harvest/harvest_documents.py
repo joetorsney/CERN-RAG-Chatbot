@@ -10,8 +10,8 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from database.connect import get_connection
-from database.query import run_query
+from database.connect import get_connection  # noqa: E402
+from database.query import run_query  # noqa: E402
 
 OAI_URL = "https://cds.cern.ch/oai2d"
 OAI_NS = "http://www.openarchives.org/OAI/2.0/"
@@ -87,14 +87,16 @@ def extract_records(xml_bytes, oai_set):
 
         is_scan = "scan" in oai_set.lower() or (pub_date is not None and pub_date.year < 1995)
 
-        records.append({
-            "record_id": record_id,
-            "title": title,
-            "source_set": oai_set,
-            "pdf_url": pdf_url,
-            "pub_date": pub_date,
-            "is_scan": is_scan,
-        })
+        records.append(
+            {
+                "record_id": record_id,
+                "title": title,
+                "source_set": oai_set,
+                "pdf_url": pdf_url,
+                "pub_date": pub_date,
+                "is_scan": is_scan,
+            }
+        )
 
     return records
 
@@ -108,9 +110,15 @@ def get_resumption_info(xml_bytes):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Harvest CDS records into the documents table (no PDF download)")
-    parser.add_argument("--set", default="cerncds:cms-pas", metavar="SETSPEC", help="OAI setSpec to harvest")
-    parser.add_argument("--limit", type=int, default=None, metavar="N", help="Stop after inserting N records")
+    parser = argparse.ArgumentParser(
+        description="Harvest CDS records into the documents table (no PDF download)"
+    )
+    parser.add_argument(
+        "--set", default="cerncds:cms-pas", metavar="SETSPEC", help="OAI setSpec to harvest"
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, metavar="N", help="Stop after inserting N records"
+    )
     args = parser.parse_args()
 
     conn = get_connection()
@@ -121,12 +129,14 @@ def main():
     page = 1
     page_duration = 0
 
-    first_url = (f"{OAI_URL}?verb=ListRecords"
-                 f"&set={urllib.parse.quote(args.set)}"
-                 f"&metadataPrefix=marcxml")
+    first_url = (
+        f"{OAI_URL}?verb=ListRecords"
+        f"&set={urllib.parse.quote(args.set)}"
+        f"&metadataPrefix=marcxml"
+    )
 
     print(f"Harvesting set '{args.set}'...")
-    print(f"Fetching page 1...")
+    print("Fetching page 1...")
     t0 = time.monotonic()
     response = fetch(first_url)
     page_duration = time.monotonic() - t0
@@ -138,7 +148,7 @@ def main():
                 if args.limit is not None and inserted >= args.limit:
                     break
 
-                run_query(conn, 'add_document', rec)
+                run_query(conn, "add_document", rec)
                 inserted += 1
                 print(f"  {rec['record_id']} — {rec['title'] or '(no title)'}")
 
@@ -158,7 +168,10 @@ def main():
                 pages_remaining = pages_total - (page - 1)
                 eta_s = pages_remaining * (page_duration + 1)
                 eta_str = f"{int(eta_s // 60)}m{int(eta_s % 60)}s"
-                print(f"\nFetching page {page}/{pages_total}... (records {cursor}/{total}, ETA {eta_str})")
+                print(
+                    f"\nFetching page {page}/{pages_total}... "
+                    f"(records {cursor}/{total}, ETA {eta_str})"
+                )
             else:
                 print(f"\nFetching page {page}...")
 

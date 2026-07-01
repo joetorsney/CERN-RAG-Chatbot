@@ -1,5 +1,5 @@
 import re
- 
+
 # A header is either:
 #   "3 Trigger Efficiency"   (number + Capitalized title)
 #   "4.1 Sample Composition" (subsection)
@@ -13,16 +13,18 @@ HEADER_RE = re.compile(
       )\s*$""",
     re.VERBOSE,
 )
- 
+
 _REJECTIONS = [
-    lambda m, t: bool(t) and t[-1].isdigit(),          # running header ending in page number
-    lambda m, t: bool(m.group("num")) and m.group("num").startswith("0"),  # axis label "0.35 QCD..."
-    lambda m, t: "." in t,                             # sentence fragment "3 GeV. The trigger..."
-    lambda m, t: any(c in t for c in "/<>"),           # physics operators "GeV/c", "ET < 100"
-    lambda m, t: "," in t,                             # formula "Eℓ(1 − cos ∆φ), (1)"
-    lambda m, t: len(t) < 4,                           # p_T axis label extracted as "T"
-    lambda m, t: t.isupper(),                          # ALL-CAPS table cell "NTOTAL NTOTAL"
+    lambda m, t: bool(t) and t[-1].isdigit(),  # running header ending in page number
+    lambda m, t: bool(m.group("num"))
+    and m.group("num").startswith("0"),  # axis label "0.35 QCD..."
+    lambda m, t: "." in t,  # sentence fragment "3 GeV. The trigger..."
+    lambda m, t: any(c in t for c in "/<>"),  # physics operators "GeV/c", "ET < 100"
+    lambda m, t: "," in t,  # formula "Eℓ(1 − cos ∆φ), (1)"
+    lambda m, t: len(t) < 4,  # p_T axis label extracted as "T"
+    lambda m, t: t.isupper(),  # ALL-CAPS table cell "NTOTAL NTOTAL"
 ]
+
 
 def is_header(line):
     m = HEADER_RE.match(line.strip())
@@ -34,6 +36,7 @@ def is_header(line):
     if m.group("num"):
         return f"{m.group('num')} {title_part}"
     return title_part
+
 
 def split_sections(text):
     lines = text.splitlines()

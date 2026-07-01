@@ -1,10 +1,10 @@
 from transformers import AutoTokenizer
 
-
 CHUNK_SIZE = 512
 CHUNK_OVERLAP = 64
 
 _tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-Embedding-0.6B")
+
 
 def chunk_text(text: str) -> list[str]:
     tokens = _tokenizer.encode(text, add_special_tokens=False)
