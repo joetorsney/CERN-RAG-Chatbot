@@ -1,0 +1,5 @@
+{
+  "watch": ["app", "requirements", "Dockerfile"],
+  "ext": "py,txt",
+  "exec": "make stop; make start"
+}

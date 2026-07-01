@@ -1,0 +1,2 @@
+# Shared dependencies used by both the API and ingestion pipeline.
+psycopg2-binary

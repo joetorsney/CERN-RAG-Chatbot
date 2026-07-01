@@ -1,0 +1,5 @@
+# Dependencies for the ingestion pipeline (lib/ingestion, upload.py).
+-r base.txt
+pypdf
+transformers
+ollama
