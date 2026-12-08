@@ -1,6 +1,7 @@
 INSERT INTO document (
     record_id,
     title,
+    source,
     source_set,
     pdf_url,
     pub_date,
@@ -8,6 +9,7 @@ INSERT INTO document (
 ) VALUES (
     %(record_id)s,
     %(title)s,
+    %(source)s,
     %(source_set)s,
     %(pdf_url)s,
     %(pub_date)s,

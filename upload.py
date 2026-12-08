@@ -4,10 +4,13 @@ import os
 import sys
 import time
 import pypdf
-from splitter import filter_sections
-from splitter.splitter import split_sections
-from embedding_generator.chunk_text import chunk_text
-from embedding_generator.generate_embedding import generate_embeddings_batch
+from ingestion.splitter import filter_sections
+from ingestion.splitter.splitter import split_sections
+from ingestion.embedding_generator.chunk_text import chunk_text
+from ingestion.embedding_generator.generate_embedding import (
+    EMBEDDING_MODEL,
+    generate_embeddings_batch,
+)
 from database.connect import get_connection
 from database.query import run_query
 
@@ -51,7 +54,7 @@ def store_chunks(conn, record_id, chunks_flat, embeddings, source_set=None, pub_
         run_query(
             conn,
             "upsert_chunk",
-            (record_id, chunk_index, chunk, source_set, pub_date, embedding_str),
+            (record_id, chunk_index, chunk, source_set, pub_date, embedding_str, EMBEDDING_MODEL),
         )
     conn.commit()
 

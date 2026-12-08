@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from database.connect import get_connection  # noqa: E402
 from database.query import run_query  # noqa: E402
 
@@ -91,6 +91,7 @@ def extract_records(xml_bytes, oai_set):
             {
                 "record_id": record_id,
                 "title": title,
+                "source": "cds",
                 "source_set": oai_set,
                 "pdf_url": pdf_url,
                 "pub_date": pub_date,

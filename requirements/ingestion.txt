@@ -2,4 +2,5 @@
 -r base.txt
 pypdf
 transformers
-ollama
+openai
+fonttools

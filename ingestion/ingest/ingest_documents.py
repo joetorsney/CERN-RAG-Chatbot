@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import os
 import sys
 import threading
 import time
@@ -7,12 +8,12 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-RAG_BOT_ROOT = Path(__file__).parent.parent
+RAG_BOT_ROOT = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(RAG_BOT_ROOT))
 from database.connect import get_connection  # noqa: E402
 from database.query import run_query  # noqa: E402
 
-PDF_DIR = Path("/media/joseph/PortableSSD/data/cern/rag-docs")
+PDF_DIR = Path(os.environ.get("PDF_DIR", "~/Documents/data/rag-docs")).expanduser()
 UPLOAD_SCRIPT = RAG_BOT_ROOT / "upload.py"
 
 
@@ -31,11 +32,23 @@ def download_pdf(record_id, pdf_url):
     PDF_DIR.mkdir(parents=True, exist_ok=True)
     dest = PDF_DIR / f"{record_id}.pdf"
     if dest.exists():
-        return dest
+        if is_pdf(dest.read_bytes()[:5]):
+            return dest
+        dest.unlink()  # left over from an earlier bad download
     req = urllib.request.Request(pdf_url, headers={"User-Agent": "curl/7.88.1"})
-    with urllib.request.urlopen(req) as r, open(dest, "wb") as f:
-        f.write(r.read())
+    with urllib.request.urlopen(req) as r:
+        data = r.read()
+    if not is_pdf(data):
+        raise RuntimeError(
+            f"server returned {r.headers.get('Content-Type', 'unknown content')}, not a PDF "
+            f"(starts with {data[:20]!r}); CDS may be serving its bot-check page"
+        )
+    dest.write_bytes(data)
     return dest
+
+
+def is_pdf(data):
+    return data.startswith(b"%PDF")
 
 
 def set_download_status(conn, record_id, status):

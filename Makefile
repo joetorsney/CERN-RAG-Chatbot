@@ -5,11 +5,60 @@ PY_SOURCES := app database ingestion upload.py
 -include .env
 export
 
-harvest:
-	$(PYTHON) -m harvest.harvest_documents $(ARGS)
+# Local Postgres (pgvector) settings; override in .env
+DB_CONTAINER ?= rag-bot-db
+DB_IMAGE ?= pgvector/pgvector:pg16
+DB_VOLUME ?= rag-bot-pgdata
+DB_USER ?= ragbot
+DB_PASS ?= ragbot
+DB_NAME ?= cds
+DB_PORT ?= 5433
+
+install:
+	test -d venv || python3 -m venv venv
+	$(PYTHON) -m pip install --upgrade pip
+	$(PYTHON) -m pip install -r requirements/api.txt -r requirements/ingestion.txt -r requirements/dev.txt
+
+db-start:
+	@if docker ps -a --format '{{.Names}}' | grep -qx $(DB_CONTAINER); then \
+		docker start $(DB_CONTAINER) >/dev/null; \
+	else \
+		docker run -d --name $(DB_CONTAINER) \
+			-e POSTGRES_USER=$(DB_USER) \
+			-e POSTGRES_PASSWORD=$(DB_PASS) \
+			-e POSTGRES_DB=$(DB_NAME) \
+			-p 127.0.0.1:$(DB_PORT):5432 \
+			-v $(DB_VOLUME):/var/lib/postgresql/data \
+			$(DB_IMAGE) >/dev/null; \
+	fi
+	@echo "Waiting for Postgres..."
+	@until docker exec $(DB_CONTAINER) pg_isready -U $(DB_USER) -d $(DB_NAME) -q; do sleep 1; done
+	@echo "Postgres is up on 127.0.0.1:$(DB_PORT)"
+
+db-stop:
+	-docker stop $(DB_CONTAINER)
+
+db-schema:
+	docker exec -i $(DB_CONTAINER) psql -v ON_ERROR_STOP=1 -U $(DB_USER) -d $(DB_NAME) < database/schema.sql
+
+db-shell:
+	docker exec -it $(DB_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)
+
+db-reset:
+	-docker rm -f $(DB_CONTAINER)
+	-docker volume rm $(DB_VOLUME)
+
+harvest-cds:
+	$(PYTHON) -m ingestion.harvest.harvest_cds $(ARGS)
+
+harvest-inspire:
+	$(PYTHON) -m ingestion.harvest.harvest_inspire $(ARGS)
 
 ingest:
-	$(PYTHON) -m ingest.ingest_documents $(ARGS)
+	$(PYTHON) -m ingestion.ingest.ingest_documents $(ARGS)
+
+browser-download:
+	$(PYTHON) -m ingestion.browser_download.browser_download $(ARGS)
 
 build:
 	docker build -f Dockerfile -t ${APP_IMAGE_NAME} .
@@ -37,5 +86,5 @@ test:
 
 check: lint type-check test
 
-.PHONY: harvest ingest build start stop start-watch \
+.PHONY: install db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download build start stop start-watch \
 	format lint type-check test check
