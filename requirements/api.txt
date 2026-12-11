@@ -1,5 +1,6 @@
 # Production dependencies for the REST API (app/).
 -r base.txt
 fastapi
+pydantic
 uvicorn
 langchain
