@@ -15,17 +15,21 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements/dev.txt
+          cache-dependency-path: |
+            requirements/dev.txt
+            requirements/api.txt
+            requirements/base.txt
 
       # Recreate the venv the Makefile expects so CI runs the same
       # commands as local development (`make check`).
-      - name: Install dev tooling
+      # The API deps are needed for the app/ tests to import the app. The ingestion
+      # deps aren't installed: its tests import nothing third-party, flake8 is static
+      # and mypy.ini sets ignore_missing_imports.
+      - name: Install dev tooling and API dependencies
         run: |
           python -m venv venv
           venv/bin/pip install --upgrade pip
-          venv/bin/pip install -r requirements/dev.txt
+          venv/bin/pip install -r requirements/dev.txt -r requirements/api.txt
 
-      # Lint and type-check don't need the app/ingestion runtime deps:
-      # flake8 is static, and mypy.ini sets ignore_missing_imports.
       - name: Lint, type-check and test
         run: make check
