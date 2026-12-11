@@ -7,7 +7,7 @@ import pypdf
 from ingestion.splitter import filter_sections
 from ingestion.splitter.splitter import split_sections
 from ingestion.embedding_generator.chunk_text import chunk_text
-from ingestion.embedding_generator.generate_embedding import (
+from embeddings.generate_embedding import (
     EMBEDDING_MODEL,
     generate_embeddings_batch,
 )
