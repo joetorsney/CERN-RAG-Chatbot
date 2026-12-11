@@ -38,7 +38,7 @@ EMBEDDING_API_KEY=sk-...
 
 Embeddings come from OpenAI's `text-embedding-3-small`, using the API key in `EMBEDDING_API_KEY`. Set `EMBEDDING_MODEL` to use another model (e.g. `text-embedding-3-large`), `EMBEDDING_BASE_URL` to use any other OpenAI-compatible provider instead, and `EMBEDDING_BATCH_SIZE` to change how many texts go in one request (default 64).
 
-The embedding column is `vector(1024)`. The model's native size is 1536; we request 1024 via `dimensions`, and truncate and renormalise client-side in case a provider ignores that. Each chunk records the model that embedded it in `chunk.embedding_model`. If you change the dimension, change `EMBEDDING_DIM` in `ingestion/embedding_generator/generate_embedding.py` and `database/schema.sql` together.
+The embedding column is `vector(1024)`. The model's native size is 1536; we request 1024 via `dimensions`, and truncate and renormalise client-side in case a provider ignores that. Each chunk records the model that embedded it in `chunk.embedding_model`. If you change the dimension, change `EMBEDDING_DIM` in `embeddings/generate_embedding.py` and `database/schema.sql` together.
 
 | Command | What it does |
 | --- | --- |

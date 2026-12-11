@@ -1,6 +1,6 @@
 PYTHON := venv/bin/python
 APP_IMAGE_NAME := "rag-bot"
-PY_SOURCES := app database ingestion upload.py
+PY_SOURCES := app database embeddings ingestion upload.py
 
 -include .env
 export
@@ -64,7 +64,7 @@ build:
 	docker build -f Dockerfile -t ${APP_IMAGE_NAME} .
 
 start: build
-	docker run -t --network="host" --name rag-bot-server ${APP_IMAGE_NAME}
+	docker run -t --network="host" --env-file .env --name rag-bot-server ${APP_IMAGE_NAME}
 
 stop:
 	-docker rm -f rag-bot-server
