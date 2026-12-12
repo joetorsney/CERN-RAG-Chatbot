@@ -63,6 +63,9 @@ browser-download:
 eval-test-set:
 	$(PYTHON) -m evals.test_set_generator $(ARGS)
 
+eval-retrieval:
+	$(PYTHON) -m evals.eval_retrieval $(ARGS)
+
 build:
 	docker build -f Dockerfile -t ${APP_IMAGE_NAME} .
 
@@ -89,5 +92,5 @@ test:
 
 check: lint type-check test
 
-.PHONY: install db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set build start stop start-watch \
+.PHONY: install db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set eval-retrieval build start stop start-watch \
 	format lint type-check test check

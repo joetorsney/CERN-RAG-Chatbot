@@ -57,6 +57,7 @@ The embedding column is `vector(1024)`. The model's native size is 1536; we requ
 | `make ingest` | Download and ingest the harvested documents |
 | `make browser-download` | Download the PDFs by hand through your browser (see below) |
 | `make eval-test-set` | Generate the retrieval test set in `evals/test_set.jsonl` (see below) |
+| `make eval-retrieval ARGS=top_k` | Score a retriever on the test set (see below) |
 | `make start` | Build and run the API in Docker |
 | `make start-watch` | Run the API with auto-reload (nodemon) |
 | `make check` | Lint, type-check and run tests |
@@ -74,3 +75,10 @@ Each row's `source` column says which harvester it came from (`cds` or `inspire`
 `make eval-test-set` samples random chunks (at most one per paper), has the LLM write a question that each one answers, and saves them to `evals/test_set.jsonl`, one `{question, source_chunk_id, source_paper_id}` per line. Chunks with no real content, such as plot axis labels, are skipped and replaced from another paper.
 
 The file is meant to be committed so that runs are comparable, and it won't be overwritten unless you pass `ARGS=--force`. `source_chunk_id` is the `chunk.id` in your database, so regenerate the test set if you reset the database or change the chunking.
+
+`make eval-retrieval ARGS=top_k` runs a retriever, named as in `app/retrievers/registry.py`, on every question in the newest `evals/test_sets/<timestamp>/test_set.jsonl` (or the file given with `--test-set`). Set its params with e.g. `ARGS="top_k --params '{\"k\": 10}'"`. It reports, for the source chunk and for any chunk from the source paper:
+
+- **hit rate**: the share of questions for which it was retrieved at all
+- **MRR**: the mean of 1/rank, counting 0 when it wasn't retrieved
+
+Questions whose source chunk wasn't retrieved are written to `evals/logs/<retriever>-<time>.log` (git-ignored), with the expected chunk and the chunks retrieved instead.
