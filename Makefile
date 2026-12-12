@@ -1,6 +1,6 @@
 PYTHON := venv/bin/python
 APP_IMAGE_NAME := "rag-bot"
-PY_SOURCES := app database embeddings ingestion upload.py
+PY_SOURCES := app database embeddings evals ingestion upload.py
 
 -include .env
 export
@@ -60,6 +60,9 @@ ingest:
 browser-download:
 	$(PYTHON) -m ingestion.browser_download.browser_download $(ARGS)
 
+eval-test-set:
+	$(PYTHON) -m evals.test_set_generator $(ARGS)
+
 build:
 	docker build -f Dockerfile -t ${APP_IMAGE_NAME} .
 
@@ -86,5 +89,5 @@ test:
 
 check: lint type-check test
 
-.PHONY: install db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download build start stop start-watch \
+.PHONY: install db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set build start stop start-watch \
 	format lint type-check test check
