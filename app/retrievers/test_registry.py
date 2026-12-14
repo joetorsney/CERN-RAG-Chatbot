@@ -6,8 +6,10 @@ from pydantic import Field, ValidationError
 
 from app.retrievers import registry
 from app.retrievers.registry import build_retriever, register
+from app.retrievers.strategies import bm25
+from app.retrievers.strategies.bm25 import BM25Params
 from app.retrievers.strategies.top_k import TopKParams
-from app.retrievers.types import RetrieverParams
+from app.retrievers.types import RetrievedChunk, RetrieverParams
 
 CONN = MagicMock(name="conn")
 QUERY = "what is the Higgs mass?"
@@ -143,11 +145,23 @@ def test_real_registry_default_is_registered():
     assert registry.DEFAULT_RETRIEVER in registry.RETRIEVERS
 
 
+@pytest.mark.parametrize("params_model", [TopKParams, BM25Params])
 @pytest.mark.parametrize("k", [0, 51, "abc"])
-def test_top_k_rejects_bad_k(k: Any):
+def test_rejects_bad_k(params_model: type[RetrieverParams], k: Any):
     with pytest.raises(ValidationError):
-        TopKParams.model_validate({"k": k})
+        params_model.model_validate({"k": k})
 
 
-def test_top_k_default():
-    assert TopKParams().k == 5
+@pytest.mark.parametrize("params_model", [TopKParams, BM25Params])
+def test_default_k(params_model: type[TopKParams | BM25Params]):
+    assert params_model().k == 5
+
+
+def test_bm25_runs_its_query_and_maps_rows(monkeypatch: pytest.MonkeyPatch):
+    run_query = MagicMock(return_value=[(7, 42, "chunk text", "A title", 3.5)])
+    monkeypatch.setattr(bm25, "run_query", run_query)
+
+    chunks = build_retriever("bm25", {"k": 3})(CONN, QUERY)
+
+    run_query.assert_called_once_with(CONN, "bm25_chunks", {"query": QUERY, "k": 3})
+    assert chunks == [RetrievedChunk(7, 42, "chunk text", "A title", 3.5)]

@@ -5,10 +5,10 @@ PY_SOURCES := app database embeddings evals ingestion upload.py
 -include .env
 export
 
-# Local Postgres (pgvector) settings; override in .env
+# Local Postgres (pgvector + pg_textsearch, built from database/Dockerfile); override in .env
 DB_CONTAINER ?= rag-bot-db
-DB_IMAGE ?= pgvector/pgvector:pg16
-DB_VOLUME ?= rag-bot-pgdata
+DB_IMAGE ?= rag-bot-db:pg17
+DB_VOLUME ?= rag-bot-pgdata-pg17
 DB_USER ?= ragbot
 DB_PASS ?= ragbot
 DB_NAME ?= cds
@@ -19,7 +19,11 @@ install:
 	$(PYTHON) -m pip install --upgrade pip
 	$(PYTHON) -m pip install -r requirements/api.txt -r requirements/ingestion.txt -r requirements/dev.txt
 
-db-start:
+db-build:
+	@case '$(DB_IMAGE)' in pgvector/*) echo "DB_IMAGE=$(DB_IMAGE) is an upstream image; building would overwrite it. Set DB_IMAGE (e.g. in .env) to rag-bot-db:pg17." >&2; exit 1;; esac
+	docker build -f database/Dockerfile -t $(DB_IMAGE) database
+
+db-start: db-build
 	@if docker ps -a --format '{{.Names}}' | grep -qx $(DB_CONTAINER); then \
 		docker start $(DB_CONTAINER) >/dev/null; \
 	else \
@@ -92,5 +96,5 @@ test:
 
 check: lint type-check test
 
-.PHONY: install db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set eval-retrieval build start stop start-watch \
+.PHONY: install db-build db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set eval-retrieval build start stop start-watch \
 	format lint type-check test check
