@@ -1,6 +1,7 @@
 -- =============================================================================
--- schema.sql  —  CDS document ingestion + pgvector retrieval
--- Target: PostgreSQL 15+ on Cloud SQL (or any Postgres with pgvector)
+-- schema.sql  —  CDS document ingestion + pgvector / BM25 retrieval
+-- Target: PostgreSQL 17+ with pgvector and pg_textsearch, the latter in
+-- shared_preload_libraries (database/Dockerfile builds such an image)
 --
 -- Run inside your application database, e.g.:
 --   psql -h 127.0.0.1 -U postgres -d cds < schema.sql      (via Cloud SQL Auth Proxy)
@@ -100,3 +101,7 @@ CREATE INDEX IF NOT EXISTS idx_chunk_record_id  ON chunk (record_id);
 CREATE INDEX IF NOT EXISTS idx_chunk_source_set ON chunk (source_set);
 CREATE INDEX IF NOT EXISTS idx_chunk_pub_date   ON chunk (pub_date);
 CREATE INDEX IF NOT EXISTS idx_chunk_embedding_model ON chunk (embedding_model);
+
+-- BM25 over chunk text, for the bm25 retriever (app/retrievers/strategies/bm25.py)
+CREATE EXTENSION IF NOT EXISTS pg_textsearch;
+CREATE INDEX IF NOT EXISTS idx_chunk_text_bm25 ON chunk USING bm25 (text) WITH (text_config = 'english');

@@ -2,7 +2,7 @@ from psycopg2.extensions import connection
 from pydantic import Field
 
 from app.retrievers.types import RetrievedChunk, RetrieverParams
-from database.query import run_query
+from database.query import run_query, to_pgvector
 from embeddings.generate_embedding import EMBEDDING_MODEL, generate_embedding
 
 
@@ -18,7 +18,7 @@ def retrieve(conn: connection, query: str, params: TopKParams) -> list[Retrieved
         conn,
         "top_k_chunks",
         {
-            "embedding": "[" + ",".join(str(v) for v in embedding) + "]",
+            "embedding": to_pgvector(embedding),
             "embedding_model": EMBEDDING_MODEL,  # TODO should probably harmonise this somewhere
             "k": params.k,
         },

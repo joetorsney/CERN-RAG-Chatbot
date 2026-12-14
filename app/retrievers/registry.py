@@ -10,7 +10,7 @@ from typing import Any, Generic
 
 from psycopg2.extensions import connection
 
-from app.retrievers.strategies import top_k
+from app.retrievers.strategies import bm25, hybrid, top_k
 from app.retrievers.types import P, BoundRetriever, RetrievedChunk, RetrieverFn
 
 
@@ -31,9 +31,11 @@ def register(fn: RetrieverFn[P], params: type[P]) -> RetrieverSpec[Any]:
 
 RETRIEVERS: dict[str, RetrieverSpec[Any]] = {
     "top_k": register(top_k.retrieve, top_k.TopKParams),
+    "bm25": register(bm25.retrieve, bm25.BM25Params),
+    "hybrid": register(hybrid.retrieve, hybrid.HybridParams),
 }
 
-DEFAULT_RETRIEVER = "top_k"
+DEFAULT_RETRIEVER = "hybrid"
 
 
 def build_retriever(
@@ -46,6 +48,7 @@ def build_retriever(
     ValueError) for a param that is unknown, of the wrong type or out of bounds.
     """
     name = name or DEFAULT_RETRIEVER
+    print(name)
     spec = RETRIEVERS.get(name)
     if spec is None:
         raise ValueError(f"Unknown retriever {name!r}; choose from {sorted(RETRIEVERS)}")

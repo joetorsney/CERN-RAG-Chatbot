@@ -15,10 +15,10 @@ This creates `venv/` if it doesn't exist and installs the API, ingestion and dev
 
 ### Database
 
-The project uses PostgreSQL with the [pgvector](https://github.com/pgvector/pgvector) extension. To run it locally in Docker:
+The project uses PostgreSQL 17 with the [pgvector](https://github.com/pgvector/pgvector) extension for vector search and [pg_textsearch](https://github.com/timescale/pg_textsearch) for BM25. pg_textsearch needs Postgres 17+ and has to be in `shared_preload_libraries`, so `database/Dockerfile` builds an image (`rag-bot-db:pg17`) with both. To run it locally in Docker:
 
 ```
-make db-start    # start a pgvector Postgres container (creates it on first run)
+make db-start    # build the image and start the container (creates it on first run)
 make db-schema   # load database/schema.sql
 ```
 
@@ -76,7 +76,7 @@ Each row's `source` column says which harvester it came from (`cds` or `inspire`
 
 Each run makes a new timestamped directory; pass `ARGS="--output path/to/file.jsonl"` to write elsewhere (an existing file is only overwritten with `--force`). Test sets are meant to be committed so that runs are comparable. `source_chunk_id` is the `chunk.id` in your database, so regenerate the test set if you reset the database or change the chunking.
 
-`make eval-retrieval ARGS=top_k` runs a retriever, named as in `app/retrievers/registry.py`, on every question in the newest `evals/test_sets/<timestamp>/test_set.jsonl` (or the file given with `--test-set`). Set its params with e.g. `ARGS="top_k --params '{\"k\": 10}'"`. It reports, for the source chunk and for any chunk from the source paper:
+`make eval-retrieval ARGS=top_k` runs a retriever, named as in `app/retrievers/registry.py` (`top_k` for vector search, `bm25` for keyword search, `hybrid` for both fused with Reciprocal Rank Fusion; its params are `k`, `candidates` taken from each search before fusion, and the RRF constant `rrf_k`), on every question in the newest `evals/test_sets/<timestamp>/test_set.jsonl` (or the file given with `--test-set`). Set its params with e.g. `ARGS="top_k --params '{\"k\": 10}'"`. It reports, for the source chunk and for any chunk from the source paper:
 
 - **hit rate**: the share of questions for which it was retrieved at all
 - **MRR**: the mean of 1/rank, counting 0 when it wasn't retrieved
