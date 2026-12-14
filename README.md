@@ -11,7 +11,7 @@ Retrieval on 100 LLM-generated questions (k = 5; hybrid fuses 50 candidates from
 | BM25 | 0.67 | 0.52 | 0.83 | 0.70 |
 | Hybrid (RRF) | **0.80** | **0.60** | **0.91** | **0.77** |
 
-Hybrid search finds the exact source passage for 80% of questions, against 65% for dense search and 67% for BM25. The main remaining failure modes are near-duplicate papers, unit mismatches between question and text, and answers buried in long chunks. See [evals/RESULTS.md](evals/RESULTS.md) for the method, failure analysis and next steps.
+Hybrid search finds the exact source passage for 80% of questions, against 65% for dense search and 67% for BM25. The main remaining failure modes are near-duplicate papers, unit mismatches between question and text, and answers buried in long chunks. See [docs/RESULTS.md](docs/RESULTS.md) for the method, failure analysis and next steps.
 
 ## Setup
 
