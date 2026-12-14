@@ -10,7 +10,7 @@ from typing import Any, Generic
 
 from psycopg2.extensions import connection
 
-from app.retrievers.strategies import bm25, top_k
+from app.retrievers.strategies import bm25, hybrid, top_k
 from app.retrievers.types import P, BoundRetriever, RetrievedChunk, RetrieverFn
 
 
@@ -32,6 +32,7 @@ def register(fn: RetrieverFn[P], params: type[P]) -> RetrieverSpec[Any]:
 RETRIEVERS: dict[str, RetrieverSpec[Any]] = {
     "top_k": register(top_k.retrieve, top_k.TopKParams),
     "bm25": register(bm25.retrieve, bm25.BM25Params),
+    "hybrid": register(hybrid.retrieve, hybrid.HybridParams),
 }
 
 DEFAULT_RETRIEVER = "top_k"

@@ -12,7 +12,7 @@ from embeddings.generate_embedding import (
     generate_embeddings_batch,
 )
 from database.connect import get_connection
-from database.query import run_query
+from database.query import run_query, to_pgvector
 
 DEFAULT_PDF_DIR = os.path.join(os.path.dirname(__file__), "scripts", "pdfs")
 
@@ -50,11 +50,18 @@ def store_document_fulltext(conn, record_id, raw_text):
 
 def store_chunks(conn, record_id, chunks_flat, embeddings, source_set=None, pub_date=None):
     for chunk_index, ((_, chunk), embedding) in enumerate(zip(chunks_flat, embeddings)):
-        embedding_str = "[" + ",".join(str(v) for v in embedding) + "]"
         run_query(
             conn,
             "upsert_chunk",
-            (record_id, chunk_index, chunk, source_set, pub_date, embedding_str, EMBEDDING_MODEL),
+            (
+                record_id,
+                chunk_index,
+                chunk,
+                source_set,
+                pub_date,
+                to_pgvector(embedding),
+                EMBEDDING_MODEL,
+            ),
         )
     conn.commit()
 
