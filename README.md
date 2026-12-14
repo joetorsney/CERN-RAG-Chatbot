@@ -1,5 +1,17 @@
 # CERN-RAG-Chatbot
-An Agentic RAG document retrieval chatbot for querying the CMS Physics Analysis Summaries on the CERN Document Server.
+A RAG chatbot for querying the CMS Physics Analysis Summaries, harvested from [INSPIRE](https://inspirehep.net) and the CERN Document Server.
+
+## Results
+
+Retrieval on 100 LLM-generated questions (k = 5; hybrid fuses 50 candidates from each retriever with Reciprocal Rank Fusion):
+
+| Retriever | Chunk hit rate | Chunk MRR | Paper hit rate | Paper MRR |
+| --- | --- | --- | --- | --- |
+| Dense (pgvector) | 0.65 | 0.51 | 0.80 | 0.71 |
+| BM25 | 0.67 | 0.52 | 0.83 | 0.70 |
+| Hybrid (RRF) | **0.80** | **0.60** | **0.91** | **0.77** |
+
+Hybrid search finds the exact source passage for 80% of questions, against 65% for dense search and 67% for BM25. The main remaining failure modes are near-duplicate papers, unit mismatches between question and text, and answers buried in long chunks. See [evals/RESULTS.md](evals/RESULTS.md) for the method, failure analysis and next steps.
 
 ## Setup
 
@@ -66,17 +78,29 @@ Pass script arguments with `ARGS`, e.g. `make harvest-inspire ARGS="--limit 10"`
 
 ### Harvesting
 
-`make harvest-inspire` is the one to use. It takes records from the [INSPIRE](https://inspirehep.net) literature API (by default, report numbers matching `CMS-PAS*`), whose PDF links `make ingest` can download directly. `make harvest-cds` harvests from the CDS OAI-PMH feed, but CDS's PDF links are behind a bot check (see below).
+`make harvest-inspire` takes records from the [INSPIRE](https://inspirehep.net) literature API (by default, report numbers matching `CMS-PAS*`), whose PDF links `make ingest` can download directly. `make harvest-cds` harvests from the CDS OAI-PMH feed, but CDS's PDF links are behind a bot check (see below).
 
 Each row's `source` column says which harvester it came from (`cds` or `inspire`). Rows are keyed by CDS record id, which INSPIRE also gives, so running both harvesters doesn't duplicate records: `harvest-inspire` switches existing CDS rows that haven't been ingested yet over to the INSPIRE PDF link and queues them for download again. If your database predates the `source` column, run `make db-schema` to add it.
 
+### Test Set Generation
+
+`make eval-test-set` samples random chunks (at most one per paper), has an LLM (gpt-6.2-sol from OpenAI) write a question that each one answers, and saves them to `evals/test_sets/<timestamp>/test_set.jsonl`, one `{question, source_chunk_id, source_paper_id}` per line. Chunks with no real content, such as plot axis labels, are skipped and replaced from another paper.
+
+Questions in the test set are split into two types, "exact" and "paraphrased". The aim is a mix of questions that separates sparse (keyword) search, which does well on lexical queries, from dense (vector) search, which does well on semantic ones.
+
 ### Evals
 
-`make eval-test-set` samples random chunks (at most one per paper), has the LLM write a question that each one answers, and saves them to `evals/test_sets/<timestamp>/test_set.jsonl`, one `{question, source_chunk_id, source_paper_id}` per line. Chunks with no real content, such as plot axis labels, are skipped and replaced from another paper.
+Each run makes a new timestamped directory; pass `ARGS="--output path/to/file.jsonl"` to write elsewhere (an existing file is only overwritten with `--force`). Test sets are meant to be committed so that runs are comparable. `source_chunk_id` is the `chunk.id` in the database, so regenerate the test set if you reset the database or change the chunking.
 
-Each run makes a new timestamped directory; pass `ARGS="--output path/to/file.jsonl"` to write elsewhere (an existing file is only overwritten with `--force`). Test sets are meant to be committed so that runs are comparable. `source_chunk_id` is the `chunk.id` in your database, so regenerate the test set if you reset the database or change the chunking.
+`make eval-retrieval ARGS=top_k` runs a retriever, as named in `app/retrievers/registry.py`, on every question in the newest `evals/test_sets/<timestamp>/test_set.jsonl` (or the file given with `--test-set`). Set its params with e.g. `ARGS="top_k --params '{\"k\": 10}'"`.
 
-`make eval-retrieval ARGS=top_k` runs a retriever, named as in `app/retrievers/registry.py` (`top_k` for vector search, `bm25` for keyword search, `hybrid` for both fused with Reciprocal Rank Fusion; its params are `k`, `candidates` taken from each search before fusion, and the RRF constant `rrf_k`), on every question in the newest `evals/test_sets/<timestamp>/test_set.jsonl` (or the file given with `--test-set`). Set its params with e.g. `ARGS="top_k --params '{\"k\": 10}'"`. It reports, for the source chunk and for any chunk from the source paper:
+| Retriever | Search | Params |
+|-----------|--------|--------|
+| `top_k` | Vector | `k`: chunks to retrieve (default 5) |
+| `bm25` | Keyword | `k`: chunks to retrieve (default 5) |
+| `hybrid` | Vector and keyword, fused with Reciprocal Rank Fusion | `k`: chunks to retrieve (default 5)<br>`candidates`: chunks taken from each search before fusion (default 50)<br>`rrf_k`: the RRF constant (default 60) |
+
+It reports, for the source chunk and for any chunk from the source paper:
 
 - **hit rate**: the share of questions for which it was retrieved at all
 - **MRR**: the mean of 1/rank, counting 0 when it wasn't retrieved
