@@ -35,7 +35,7 @@ RETRIEVERS: dict[str, RetrieverSpec[Any]] = {
     "hybrid": register(hybrid.retrieve, hybrid.HybridParams),
 }
 
-DEFAULT_RETRIEVER = "top_k"
+DEFAULT_RETRIEVER = "hybrid"
 
 
 def build_retriever(
@@ -48,6 +48,7 @@ def build_retriever(
     ValueError) for a param that is unknown, of the wrong type or out of bounds.
     """
     name = name or DEFAULT_RETRIEVER
+    print(name)
     spec = RETRIEVERS.get(name)
     if spec is None:
         raise ValueError(f"Unknown retriever {name!r}; choose from {sorted(RETRIEVERS)}")
