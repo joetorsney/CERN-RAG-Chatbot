@@ -15,9 +15,9 @@ def _client() -> OpenAI:
     )
 
 
-def complete(system: str, user: str) -> str:
+def complete(system: str, user: str, model: str = LLM_MODEL) -> str:
     response = _client().chat.completions.create(
-        model=LLM_MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": user},

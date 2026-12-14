@@ -7,6 +7,7 @@ wasn't retrieved are written to a log file, with what was retrieved instead.
 
 import argparse
 import json
+from collections import Counter
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -17,9 +18,8 @@ from app.retrievers.registry import RETRIEVERS, build_retriever
 from app.retrievers.types import RetrievedChunk
 from database.connect import get_connection
 from database.query import run_query
-from evals.test_set_generator import TestCase
+from evals.test_set_generator import TEST_SETS_DIR, TestCase
 
-TEST_SETS_DIR = Path(__file__).parent / "test_sets"
 LOGS_DIR = Path(__file__).parent / "logs"
 
 
@@ -46,6 +46,24 @@ def mean_reciprocal_rank(ranks: list[int | None]) -> float:
     return sum(1 / r for r in ranks if r is not None) / len(ranks)
 
 
+def style_breakdown(cases: list[TestCase], failures: list[TestCase]) -> list[str]:
+    """Summary lines: how the failures split by question style ("exact" or "paraphrased").
+
+    Each style's miss rate is shown too, since its share of failures also depends on how
+    many questions of that style the test set has.
+    """
+    totals = Counter(case.get("style", "unknown") for case in cases)
+    failed = Counter(case.get("style", "unknown") for case in failures)
+    lines = [f"Failures by question style ({len(failures)} failed):"]
+    for style, total in sorted(totals.items()):
+        share = failed[style] / len(failures) if failures else 0.0
+        lines.append(
+            f"  {style:12}{failed[style]:>4} ({share:6.1%} of failures)   "
+            f"missed {failed[style]}/{total} {style} questions ({failed[style] / total:.1%})"
+        )
+    return lines
+
+
 def format_failure(
     case: TestCase, source: tuple[str | None, str] | None, results: list[RetrievedChunk]
 ) -> str:
@@ -55,6 +73,7 @@ def format_failure(
     parts = [
         "=" * 99,
         f"QUESTION: {case['question']}",
+        f"Style: {case.get('style', 'unknown')}",
         f"Source paper retrieved: {'yes, but a different chunk' if paper_found else 'no'}",
         f"\n--- EXPECTED: chunk {case['source_chunk_id']}, paper {case['source_paper_id']}: "
         f"{title}\n{text.strip()}",
@@ -118,6 +137,8 @@ def main() -> None:
     ]
     for name, ranks in (("chunk", chunk_ranks), ("paper", paper_ranks)):
         summary.append(f"{name:8}{hit_rate(ranks):>10.3f}{mean_reciprocal_rank(ranks):>8.3f}")
+    if any("style" in case for case in cases):
+        summary += ["", *style_breakdown(cases, [case for case, _ in failures])]
     print("\n" + "\n".join(summary))
 
     LOGS_DIR.mkdir(exist_ok=True)
