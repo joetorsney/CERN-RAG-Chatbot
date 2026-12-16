@@ -82,6 +82,10 @@ stop:
 start-watch:
 	nodemon
 
+# MCP server over stdio; @ because stdout must carry nothing but the protocol
+mcp:
+	@$(PYTHON) -m app.mcp_server
+
 format:
 	$(PYTHON) -m black $(PY_SOURCES)
 
@@ -96,5 +100,5 @@ test:
 
 check: lint type-check test
 
-.PHONY: install db-build db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set eval-retrieval build start stop start-watch \
+.PHONY: install db-build db-start db-stop db-schema db-shell db-reset harvest-cds harvest-inspire ingest browser-download eval-test-set eval-retrieval build start stop start-watch mcp \
 	format lint type-check test check
