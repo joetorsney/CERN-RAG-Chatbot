@@ -9,4 +9,5 @@ def get_connection():
         user=os.environ["DB_USER"],
         password=os.environ["DB_PASS"],
         dbname=os.environ["DB_NAME"],
+        connect_timeout=10,
     )

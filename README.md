@@ -72,9 +72,27 @@ The embedding column is `vector(1024)`. The model's native size is 1536; we requ
 | `make eval-retrieval ARGS=top_k` | Score a retriever on the test set (see below) |
 | `make start` | Build and run the API in Docker |
 | `make start-watch` | Run the API with auto-reload (nodemon) |
+| `make mcp` | Run the MCP server over stdio (see below) |
 | `make check` | Lint, type-check and run tests |
 
 Pass script arguments with `ARGS`, e.g. `make harvest-inspire ARGS="--limit 10"`. Run `make harvest-inspire ARGS=--help` to see the options.
+
+### MCP server
+
+`app/mcp/server.py` lets an agent search the chunks over [MCP](https://modelcontextprotocol.io). It has two tools:
+
+- `search_chunks(query, k=5)` runs the `hybrid` retriever and returns each chunk's id, text and score with its paper's title and CDS record id.
+- `get_neighboring_chunks(chunk_id, before=2, after=2)` returns the chunks around one from a search, in reading order and without the chunk itself, for when a passage stops short of the answer. `before` and `after` go up to 5.
+
+Each tool has its own directory in `app/mcp/tools/`, with its tests, and is registered in `server.py`.
+
+The client starts the server itself, over stdio. To add it to Claude Code, run this from the repo root:
+
+```
+claude mcp add cern-rag -- make -s --no-print-directory -C "$PWD" mcp
+```
+
+For other clients, use `make` as the command with the same arguments, giving the repo's absolute path. Going through `make` loads `.env`; the database has to be running (`make db-start`). `make install` installs the MCP SDK.
 
 ### Harvesting
 

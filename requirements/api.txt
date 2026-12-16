@@ -1,6 +1,7 @@
-# Production dependencies for the REST API (app/).
+# Production dependencies for the REST API and MCP server (app/).
 -r base.txt
 fastapi
 pydantic
 uvicorn
 langchain
+mcp>=2,<3
