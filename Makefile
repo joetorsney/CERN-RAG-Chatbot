@@ -84,7 +84,7 @@ start-watch:
 
 # MCP server over stdio; @ because stdout must carry nothing but the protocol
 mcp:
-	@$(PYTHON) -m app.mcp_server
+	@$(PYTHON) -m app.mcp.server
 
 format:
 	$(PYTHON) -m black $(PY_SOURCES)

@@ -79,7 +79,12 @@ Pass script arguments with `ARGS`, e.g. `make harvest-inspire ARGS="--limit 10"`
 
 ### MCP server
 
-`app/mcp_server.py` lets an agent search the chunks over [MCP](https://modelcontextprotocol.io). It has one tool, `search_chunks(query, k=5)`, which runs the `hybrid` retriever and returns each chunk's id, text and score with its paper's title and CDS record id.
+`app/mcp/server.py` lets an agent search the chunks over [MCP](https://modelcontextprotocol.io). It has two tools:
+
+- `search_chunks(query, k=5)` runs the `hybrid` retriever and returns each chunk's id, text and score with its paper's title and CDS record id.
+- `get_neighboring_chunks(chunk_id, before=2, after=2)` returns the chunks around one from a search, in reading order and without the chunk itself, for when a passage stops short of the answer. `before` and `after` go up to 5.
+
+Each tool has its own directory in `app/mcp/tools/`, with its tests, and is registered in `server.py`.
 
 The client starts the server itself, over stdio. To add it to Claude Code, run this from the repo root:
 

@@ -1,32 +1,14 @@
-"""MCP server giving agents hybrid (vector + BM25) search over the document chunks.
-
-Speaks MCP over stdio, so stdout carries the protocol: log to stderr, never print().
-Run it with `make mcp`, which loads the DB and embedding settings from .env.
-"""
-
 import logging
-from contextlib import closing
 from typing import Annotated
 
-import psycopg2
-from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
 from openai import OpenAIError
 from pydantic import BaseModel, Field
 
+from app.mcp.db import tool_db
 from app.retrievers.registry import build_retriever
-from database.connect import get_connection
 
 logger = logging.getLogger(__name__)
-
-mcp = MCPServer(
-    "cern-rag",
-    instructions=(
-        "Searches the text of CMS Physics Analysis Summaries (CERN). "
-        "Use search_chunks to find passages that answer a physics question."
-    ),
-)
 
 
 class Chunk(BaseModel):
@@ -39,7 +21,6 @@ class Chunk(BaseModel):
     )
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
 def search_chunks(
     query: Annotated[
         str,
@@ -53,15 +34,12 @@ def search_chunks(
     and exact terms such as dataset names, decay channels or numeric values work. Several chunks
     may come from the same paper; they share a record_id. The closest matches are returned even
     when none is relevant, so check that a passage really answers the question before using it.
+    If a passage stops short of the answer, pass its chunk_id to get_neighboring_chunks.
     """
     retrieve = build_retriever("hybrid", {"k": k})
-    # Other exceptions reach the agent only as a generic error, so name the likely outages.
     try:
-        with closing(get_connection()) as conn:
+        with tool_db() as conn:
             chunks = retrieve(conn, query)
-    except psycopg2.OperationalError as e:
-        logger.exception("Database error")
-        raise ToolError("The chunk database is unavailable") from e
     except OpenAIError as e:
         logger.exception("Embedding error")
         raise ToolError("The embedding service failed, so the query can't be searched") from e
@@ -75,7 +53,3 @@ def search_chunks(
         )
         for c in chunks
     ]
-
-
-if __name__ == "__main__":
-    mcp.run()
